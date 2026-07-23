@@ -411,4 +411,16 @@ El borrador se elimina únicamente al guardar el producto o al presionar **Limpi
 4. Abre StockScan con conexión a Internet.
 5. Cierra y vuelve a abrir la aplicación instalada.
 
-El Service Worker utiliza la caché `stockscan-v6`, por lo que eliminará la caché anterior y descargará los archivos nuevos. Los productos, movimientos, configuración GitHub y token guardados en IndexedDB/localStorage se mantienen.
+El Service Worker utiliza la caché `stockscan-v7`, por lo que eliminará la caché anterior y descargará los archivos nuevos. Los productos, movimientos, configuración GitHub y token guardados en IndexedDB/localStorage se mantienen.
+
+
+## Correcciones de la versión 7
+
+- Al detectar un código no registrado, la cámara se detiene inmediatamente.
+- La aplicación abre automáticamente la pestaña **Inventario** y muestra la ficha de producto.
+- El código detectado queda cargado en la ficha.
+- La ficha permanece disponible sin límite de tiempo hasta presionar **Guardar producto** o **Limpiar**.
+- El borrador se conserva localmente si se cierra accidentalmente la aplicación.
+- La consulta opcional de datos externos se ejecuta en segundo plano y ya no bloquea la apertura de la ficha.
+- Se eliminó la opción **Leer código desde imagen** del lector.
+- La lectura queda disponible mediante cámara o ingreso manual del código.
