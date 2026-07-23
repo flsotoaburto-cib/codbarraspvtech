@@ -346,3 +346,69 @@ Esto puede ocurrir si ambos equipos estuvieron offline. El modelo de movimientos
 ## 15. Alcance técnico
 
 StockScan es una PWA. IndexedDB sigue siendo local para cada navegador y dispositivo. GitHub se utiliza como mecanismo de respaldo y sincronización, no como base de datos transaccional en tiempo real. La sincronización simultánea al segundo no está garantizada, pero el modelo de movimientos reduce los conflictos para un entorno doméstico.
+
+---
+
+# Versión 6 — lector mejorado de códigos de barras y QR
+
+Esta versión incorpora mejoras específicas para capturar productos con mayor estabilidad desde iPhone, Android y PC.
+
+## Mejoras implementadas en el escáner
+
+- Recuadro de apuntado visible con esquinas destacadas y línea móvil de lectura.
+- Mensaje permanente para centrar completamente el código dentro del área de lectura.
+- Confirmación visual verde cuando se detecta un código.
+- Visualización del valor detectado antes de procesarlo.
+- Vibración de confirmación en dispositivos compatibles.
+- Cámara trasera solicitada con resolución ideal Full HD, 30 FPS y enfoque continuo cuando el dispositivo lo permite.
+- Protección contra lecturas repetidas del mismo código en pocos segundos.
+- Lectura desde cámara, fotografía tomada en el momento o imagen seleccionada desde el dispositivo.
+- Mensajes de ayuda cuando la imagen está borrosa, inclinada, incompleta o con reflejos.
+
+## Registro seguro de un producto nuevo
+
+Cuando el código no existe en el inventario:
+
+1. La aplicación acepta una sola lectura.
+2. Detiene inmediatamente la cámara, incluso si estaba activado el escaneo continuo.
+3. Abre la ficha de inventario con el código ya completado.
+4. Intenta buscar el nombre y fotografía del producto en la base externa, cuando existe Internet.
+5. Mantiene la ficha abierta sin límite de tiempo hasta presionar **Guardar producto** o **Limpiar**.
+6. Guarda automáticamente un borrador local mientras se completan los campos.
+7. Si la aplicación se cierra accidentalmente, el borrador se recupera al volver a abrirla.
+
+La ficha permite completar con calma:
+
+- Nombre.
+- Categoría.
+- Ubicación.
+- Precio.
+- Comercio.
+- Cantidad inicial.
+- Stock mínimo.
+- Vencimiento.
+- Número de lote.
+- Fotografía.
+- Observaciones.
+
+El borrador se elimina únicamente al guardar el producto o al presionar **Limpiar**.
+
+## Consejos para una lectura correcta
+
+- Mantén el código completo dentro del recuadro.
+- Evita reflejos directos sobre envases brillantes.
+- Separa el teléfono aproximadamente 15 a 30 cm del producto.
+- Mantén el código lo más recto posible.
+- Limpia la lente de la cámara.
+- En códigos pequeños, acerca lentamente el teléfono hasta que enfoque.
+- Cuando la cámara no logre leerlo, toma una fotografía nítida y usa **Leer código desde imagen**.
+
+## Actualizar una instalación existente
+
+1. Reemplaza en el repositorio de GitHub Pages todos los archivos por los de esta versión.
+2. Realiza el commit y push a la rama publicada.
+3. Espera uno o dos minutos.
+4. Abre StockScan con conexión a Internet.
+5. Cierra y vuelve a abrir la aplicación instalada.
+
+El Service Worker utiliza la caché `stockscan-v6`, por lo que eliminará la caché anterior y descargará los archivos nuevos. Los productos, movimientos, configuración GitHub y token guardados en IndexedDB/localStorage se mantienen.
