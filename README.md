@@ -411,7 +411,7 @@ El borrador se elimina únicamente al guardar el producto o al presionar **Limpi
 4. Abre StockScan con conexión a Internet.
 5. Cierra y vuelve a abrir la aplicación instalada.
 
-El Service Worker utiliza la caché `stockscan-v7`, por lo que eliminará la caché anterior y descargará los archivos nuevos. Los productos, movimientos, configuración GitHub y token guardados en IndexedDB/localStorage se mantienen.
+El Service Worker utiliza la caché `stockscan-v8`, por lo que eliminará la caché anterior y descargará los archivos nuevos. Los productos, movimientos, configuración GitHub y token guardados en IndexedDB/localStorage se mantienen.
 
 
 ## Correcciones de la versión 7
@@ -424,3 +424,11 @@ El Service Worker utiliza la caché `stockscan-v7`, por lo que eliminará la cac
 - La consulta opcional de datos externos se ejecuta en segundo plano y ya no bloquea la apertura de la ficha.
 - Se eliminó la opción **Leer código desde imagen** del lector.
 - La lectura queda disponible mediante cámara o ingreso manual del código.
+
+
+## Corrección v8 para iPhone / Chrome iOS
+
+- La pestaña Inventario se activa antes de cerrar la cámara.
+- El cierre de ZXing y de las pistas de video está protegido contra excepciones.
+- La ficha de producto nuevo queda abierta sin temporizador y mantiene un borrador local.
+- Se añadió una recuperación defensiva: si ocurre un error posterior a la lectura, el código igualmente se carga en la ficha.

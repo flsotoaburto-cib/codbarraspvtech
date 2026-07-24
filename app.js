@@ -17,7 +17,23 @@ function daysTo(date){if(!date)return 99999;const a=new Date();a.setHours(0,0,0,
 function stockOf(p){return (p.lots||[]).reduce((s,l)=>s+Number(l.qty||0),0)}
 function statusOf(p){const q=stockOf(p),d=Math.min(...(p.lots||[]).filter(l=>l.qty>0&&l.expiry).map(l=>daysTo(l.expiry)),99999);return{q,d,out:q<=0,low:q>0&&q<=Number(p.minStock||0),expired:d<0,expiring:d>=0&&d<=30}}
 function escapeHtml(v=''){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
-function switchTab(name){document.querySelectorAll('.tab-page').forEach(x=>x.classList.toggle('active',x.id==='tab-'+name));document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));window.scrollTo({top:0,behavior:'smooth'})}
+function switchTab(name){
+  const target=$('tab-'+name);
+  if(!target)throw new Error(`Pestaña no encontrada: ${name}`);
+  document.querySelectorAll('.tab-page').forEach(x=>{
+    const active=x===target;
+    x.classList.toggle('active',active);
+    x.hidden=!active;
+    x.setAttribute('aria-hidden',String(!active));
+  });
+  document.querySelectorAll('.tabs button').forEach(x=>{
+    const active=x.dataset.tab===name;
+    x.classList.toggle('active',active);
+    x.setAttribute('aria-selected',String(active));
+  });
+  try{history.replaceState(null,'',`#${name}`)}catch{}
+  window.scrollTo(0,0);
+}
 function setScanMode(mode){scanMode=mode;$('modeAddBtn').classList.toggle('active',mode==='add');$('modeConsumeBtn').classList.toggle('active',mode==='consume');$('scanModeTitle').textContent=mode==='add'?'Registrar compra':'Consumir producto';$('scanStatus').textContent=mode==='add'?'Escanea para agregar stock.':'Escanea para descontar una unidad.'}
 async function findByCode(code){return (await all(PRODUCTS)).find(p=>p.code===String(code).trim())}
 async function recordMovement(product,type,qty,price=0,note=''){const d=deviceInfo();await add(MOVEMENTS,{uid:uid(),productId:product.id,productUid:product.uid,productName:product.name,type,qty:Number(qty),price:Number(price||0),date:now(),updatedAt:now(),deviceId:d.id,deviceName:d.name,note});markPending()}
@@ -27,22 +43,31 @@ function saveDraft(){if(!$('productForm'))return;const data={recordId:$('recordI
 function clearDraft(){localStorage.removeItem(DRAFT_KEY);$('draftNotice')?.classList.add('hidden')}
 function restoreDraft(){let d;try{d=JSON.parse(localStorage.getItem(DRAFT_KEY))}catch{}if(!d||(!d.code&&!d.name))return;for(const k of ['recordId','code','name','category','location','price','store','quantity','minStock','expiryDate','lotNumber','notes'])if($(k)&&d[k]!==undefined)$(k).value=d[k];currentPhoto=d.photo||null;if(currentPhoto){$('photoPreview').src=currentPhoto;$('photoPreview').classList.remove('hidden')}$('draftNotice').classList.remove('hidden')}
 async function openNewProductForm(code){
-  // Detiene completamente la cámara antes de cambiar de pantalla para impedir
-  // una segunda lectura y mantener la ficha disponible sin límite de tiempo.
-  stopScanner();
-  resetForm(true);
-  $('code').value=String(code).trim();
-  $('draftNotice').classList.remove('hidden');
-  saveDraft();
+  const cleanCode=String(code||'').trim();
+  // Primero abre la ficha. Así, incluso si iOS presenta un error al cerrar
+  // la cámara, el usuario queda inmediatamente en Inventario.
   switchTab('inventory');
-  // Espera a que el navegador pinte la pestaña y lleva la ficha a la vista.
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    $('productForm').scrollIntoView({behavior:'smooth',block:'start'});
-    $('name').focus({preventScroll:true});
-  }));
-  toast('Producto nuevo detectado. Completa la ficha y presiona Guardar producto');
-  // La consulta externa es opcional y no bloquea la apertura de la ficha.
-  lookupProduct(code).then(()=>saveDraft()).catch(()=>{});
+  resetForm(true);
+  $('code').value=cleanCode;
+  $('quantity').value='1';
+  $('draftNotice').classList.remove('hidden');
+  $('draftNotice').textContent=`Código ${cleanCode} capturado. Completa la ficha sin límite de tiempo y presiona Guardar producto.`;
+  saveDraft();
+  stopScanner();
+  $('scanResultPanel')?.classList.add('hidden');
+
+  const focusForm=()=>{
+    const form=$('productForm');
+    if(form){
+      try{form.scrollIntoView({block:'start',behavior:'auto'})}catch{window.scrollTo(0,0)}
+    }
+    try{$('name')?.focus({preventScroll:true})}catch{$('name')?.focus()}
+  };
+  requestAnimationFrame(()=>requestAnimationFrame(focusForm));
+  setTimeout(focusForm,250);
+  toast('Ficha abierta. Completa los datos y presiona Guardar producto');
+  // Consulta opcional en segundo plano; nunca controla la navegación.
+  setTimeout(()=>lookupProduct(cleanCode).then(()=>saveDraft()).catch(()=>{}),300);
 }
 async function processCode(code){
   code=String(code||'').trim();
@@ -74,12 +99,34 @@ async function processCode(code){
       return;
     }
     await openNewProductForm(code);
+  }catch(e){
+    console.error('Error procesando código',e);
+    // Recuperación defensiva: abre igualmente la ficha si el código no existe.
+    try{switchTab('inventory');$('code').value=code;$('draftNotice').classList.remove('hidden');saveDraft()}catch{}
+    toast('Código detectado. Completa la ficha de inventario');
   }finally{
     scannerBusy=false;
   }
 }
 async function startScanner(){if(!window.ZXingBrowser)return toast('Lector no disponible');stopScanner();scannerBusy=false;lastDecodedCode='';try{scanner=new ZXingBrowser.BrowserMultiFormatReader();$('scannerWrap').classList.remove('hidden');$('scannerWrap').classList.add('scanning');$('stopScanBtn').classList.remove('hidden');$('scanStatus').textContent='Cámara activa. Acerca el código, evita reflejos y mantenlo dentro del recuadro.';const constraints={audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30},advanced:[{focusMode:'continuous'}]}};scannerControls=await scanner.decodeFromConstraints(constraints,$('scannerVideo'),(r,e)=>{if(r)processCode(r.getText())});const track=$('scannerVideo').srcObject?.getVideoTracks?.()[0];if(track?.applyConstraints){try{await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch{}}}catch(e){console.error(e);stopScanner();$('scanStatus').textContent='No fue posible abrir la cámara. Revisa el permiso de cámara del navegador.';toast('No fue posible abrir la cámara')}}
-function stopScanner(){scannerControls?.stop();scanner?.reset();scannerControls=null;scanner=null;$('scannerWrap').classList.remove('scanning');$('scannerWrap').classList.add('hidden');$('stopScanBtn').classList.add('hidden');$('scanDetected')?.classList.add('hidden');$('scanFrame')?.classList.remove('detected')}
+function stopScanner(){
+  // ZXing expone métodos distintos según versión/navegador. Ningún error de
+  // cierre debe impedir abrir la ficha del producto en iPhone/Chrome iOS.
+  try{scannerControls?.stop?.()}catch(e){console.warn('No se pudo detener control ZXing',e)}
+  try{scanner?.reset?.()}catch(e){console.warn('No se pudo reiniciar ZXing',e)}
+  try{
+    const video=$('scannerVideo');
+    const stream=video?.srcObject;
+    stream?.getTracks?.().forEach(track=>{try{track.stop()}catch{}});
+    if(video){video.pause?.();video.srcObject=null}
+  }catch(e){console.warn('No se pudo liberar la cámara',e)}
+  scannerControls=null;scanner=null;
+  $('scannerWrap')?.classList.remove('scanning');
+  $('scannerWrap')?.classList.add('hidden');
+  $('stopScanBtn')?.classList.add('hidden');
+  $('scanDetected')?.classList.add('hidden');
+  $('scanFrame')?.classList.remove('detected');
+}
 async function lookupProduct(code=$('code').value.trim()){if(!code)return toast('Ingresa un código');try{$('lookupProductBtn').disabled=true;$('lookupProductBtn').textContent='Buscando…';const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,brands,categories,image_front_small_url`);const j=await r.json();if(j.status===1){const p=j.product||{};if(!$('name').value)$('name').value=p.product_name||p.brands||'';if(p.categories?.toLowerCase().includes('beverage'))$('category').value='Bebidas';if(p.image_front_small_url){currentPhoto=p.image_front_small_url;$('photoPreview').src=currentPhoto;$('photoPreview').classList.remove('hidden')}toast('Datos encontrados; revisa antes de guardar')}else toast('Producto no encontrado en la base externa')}catch{toast('No se pudo consultar la base externa')}finally{$('lookupProductBtn').disabled=false;$('lookupProductBtn').textContent='Buscar datos por código'}}
 function resetForm(removeDraft=false){$('productForm').reset();$('recordId').value='';$('quantity').value=1;$('minStock').value=1;$('category').value='Alimentos';$('location').value='Despensa';$('photoPreview').classList.add('hidden');currentPhoto=null;if(removeDraft)clearDraft()}
 async function fileToData(file,max=900){if(!file)return null;return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const scale=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.72))};img.onerror=rej;img.src=u})}
