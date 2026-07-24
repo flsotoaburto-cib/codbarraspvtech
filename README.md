@@ -1,3 +1,18 @@
+# StockScan Hogar v9
+
+Versión corregida para edición y operaciones de inventario en iPhone, Android y PC.
+
+## Cambios v9
+
+- Corrección del guardado al editar productos.
+- Actualización de precio, nombre, categoría, ubicación, vencimiento, lote, stock mínimo y observaciones.
+- Casilla **Producto sin vencimiento**.
+- Parámetros editables para categorías y ubicaciones en Ajustes.
+- Comprar, consumir y eliminar con manejo de errores y confirmación.
+- Eliminación del historial local asociado al eliminar un producto.
+- Catálogos incluidos en el respaldo de GitHub.
+- Caché PWA actualizada a stockscan-v9.
+
 # StockScan Hogar v5
 
 PWA doméstica para controlar productos, stock, vencimientos, compras y consumos desde iPhone, iPad, Android o computador. La base principal se guarda localmente en IndexedDB y puede sincronizarse entre dispositivos mediante un archivo JSON alojado en un repositorio privado de GitHub.
